@@ -40,4 +40,5 @@ self.BA_CFG = Object.assign({
   /* Téléchargement hors-ligne des cartes : DÉSACTIVÉ tant que le fournisseur de tuiles ne l'autorise pas
      (tile.openstreetmap.org l'interdit). Passer à true uniquement avec un fournisseur sous contrat. */
   tileDownload: false,
-  reportsApi: "https://barouders-co.alwaysdata.net",          // adresse du serveur
+  reportsApi: "https://barouders-co.alwaysdata.net",          // adresse du serveur, sans « / » final. Ex. "https://api.votredomaine.fr"
+}, self.BA_CFG || {});
