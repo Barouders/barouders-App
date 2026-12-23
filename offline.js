@@ -144,8 +144,13 @@
     pharmacy: ['node["amenity"="pharmacy"]'],
     hospital: ['node["amenity"="hospital"]', 'way["amenity"="hospital"]'],
     garage: ['node["shop"="car_repair"]', 'way["shop"="car_repair"]'],
-    tyres: ['node["shop"="tyres"]', 'way["shop"="tyres"]']
+    tyres: ['node["shop"="tyres"]', 'way["shop"="tyres"]'],
+    /* catégories ajoutées pour le Tableau de bord : demandées une par une, jamais dans les téléchargements de zone */
+    camp: ['node["tourism"="camp_site"]', 'way["tourism"="camp_site"]', 'node["tourism"="caravan_site"]', 'way["tourism"="caravan_site"]'],
+    police: ['node["amenity"="police"]', 'way["amenity"="police"]'],
+    fire: ['node["amenity"="fire_station"]', 'way["amenity"="fire_station"]']
   };
+  var BASE_TYPES = ["water", "fuel", "pharmacy", "hospital", "garage", "tyres"];
   function typeOf(tags) {
     if (tags.amenity === "drinking_water" || tags.amenity === "water_point" || tags.man_made === "water_tap") return "water";
     if (tags.amenity === "fuel") return "fuel";
@@ -153,10 +158,13 @@
     if (tags.amenity === "hospital") return "hospital";
     if (tags.shop === "car_repair") return "garage";
     if (tags.shop === "tyres") return "tyres";
+    if (tags.tourism === "camp_site" || tags.tourism === "caravan_site") return "camp";
+    if (tags.amenity === "police") return "police";
+    if (tags.amenity === "fire_station") return "fire";
     return "other";
   }
-  function overpass(filter) {
-    var types = CFG.poiTypes || Object.keys(SEL), parts = [];
+  function overpass(filter, only) {
+    var types = only && only.length ? only : (CFG.poiTypes || BASE_TYPES), parts = [];
     types.forEach(function (t) { (SEL[t] || []).forEach(function (s) { parts.push(s + filter + ";"); }); });
     var q = "[out:json][timeout:90];(" + parts.join("") + ");out center tags;";
     return fetch(CFG.overpassUrl, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } })
@@ -166,7 +174,7 @@
           var tg = el.tags || {}, la = el.lat != null ? el.lat : el.center && el.center.lat, lo = el.lon != null ? el.lon : el.center && el.center.lon;
           if (la == null || lo == null) return null;
           return { id: el.type + "/" + el.id, type: typeOf(tg), lat: la, lon: lo, name: tg.name || tg.brand || tg.operator || "",
-            info: { brand: tg.brand, hours: tg.opening_hours, phone: tg.phone || tg["contact:phone"], diesel: tg["fuel:diesel"], potable: tg.drinking_water, access: tg.access } };
+            info: { brand: tg.brand, emergency: tg.emergency, hours: tg.opening_hours, phone: tg.phone || tg["contact:phone"], diesel: tg["fuel:diesel"], potable: tg.drinking_water, access: tg.access } };
         }).filter(Boolean);
       });
   }
@@ -337,7 +345,7 @@
     km = km || 10;
     var f = "(around:" + Math.round(km * 1000) + "," + lat.toFixed(5) + "," + lon.toFixed(5) + ")";
     var timeout = new Promise(function (_, rej) { setTimeout(function () { rej(new Error("delai")); }, 30000); });
-    var run = navigator.onLine === false ? Promise.reject(new Error("hors-ligne")) : Promise.race([overpass(f), timeout]);
+    var run = navigator.onLine === false ? Promise.reject(new Error("hors-ligne")) : Promise.race([overpass(f, types), timeout]);
     return run.then(function (a) {
       return bulkPut("poi", a).catch(function () {}).then(function () {
         return { items: near(a.filter(function (x) { return !types || types.indexOf(x.type) >= 0; }), lat, lon, km), cached: false };
