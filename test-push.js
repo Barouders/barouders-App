@@ -1,0 +1,30 @@
+"use strict";
+/* Vérifie le chiffrement contre l'exemple de la RFC 8291 (annexe A) puis un aller-retour complet. */
+const assert = require("node:assert/strict"), crypto = require("node:crypto");
+const P = require("./push.js");
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log("  ok  " + m); };
+const J = (s) => s.replace(/\s+/g, "");
+const asPriv = P.unb("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"), asPub = J("BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIg Dll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8");
+const uaPub = P.unb(J("BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcx aOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"));
+const uaPriv = P.unb("q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94"), auth = P.unb("BTBZMqHH6r4Tts7J_aSIgg"), salt = P.unb("DGv6ra1nlYgDCS1FRnbzlw");
+const plain = P.unb("V2hlbiBJIGdyb3cgdXAsIEkgd2FudCB0byBiZSBhIHdhdGVybWVsb24");
+console.log("Exemple de la RFC 8291");
+const r = P.encrypt(plain, uaPub, auth, { asPriv, salt });
+ok(P.b64u(r.body.subarray(21, 86)) === asPub, "clé publique du serveur retrouvée");
+ok(P.b64u(r.ikm) === "S4lYMb_L0FxCeq0WhDx813KgSYqU26kOyzWUdsXYyrg", "IKM identique à la RFC");
+ok(P.b64u(r.cek) === "oIhVW04MRdy2XN9CiKLxTg", "clé de chiffrement (CEK) identique à la RFC");
+ok(P.b64u(r.nonce) === "4h_95klXJ5E_qnoN", "nonce identique à la RFC");
+ok(P.decrypt(r.body, uaPriv, auth).equals(plain), "déchiffrement du message de l'exemple");
+console.log("Aller-retour et signature");
+const e = crypto.createECDH("prime256v1"); e.generateKeys(); const ua = { p: e.getPublicKey(), k: e.getPrivateKey(), a: crypto.randomBytes(16) };
+const msg = Buffer.from(JSON.stringify({ t: "Titre", b: "Pont emporté · é à ü 🔔" }));
+ok(P.decrypt(P.encrypt(msg, ua.p, ua.a).body, ua.k, ua.a).equals(msg), "message UTF-8 chiffré puis déchiffré");
+let bad = false; try { P.decrypt(P.encrypt(msg, ua.p, ua.a).body, ua.k, crypto.randomBytes(16)); } catch { bad = true; }
+ok(bad, "un mauvais secret d'authentification échoue");
+const v = P.loadVapid("/tmp/vapid-test-" + process.pid + ".json"), h = P.vapidHeader("https://fcm.googleapis.com/fcm/send/abc", v, "mailto:contact@exemple.fr");
+const m = h.match(/^vapid t=([\w-]+)\.([\w-]+)\.([\w-]+), k=([\w-]+)$/); ok(!!m && P.unb(m[4]).equals(v.pub), "en-tête VAPID bien formé, clé publique annoncée");
+const pubKey = crypto.createPublicKey({ key: { kty: "EC", crv: "P-256", x: P.b64u(v.pub.subarray(1, 33)), y: P.b64u(v.pub.subarray(33, 65)) }, format: "jwk" });
+ok(crypto.verify("sha256", Buffer.from(m[1] + "." + m[2]), { key: pubKey, dsaEncoding: "ieee-p1363" }, P.unb(m[3])), "signature ES256 vérifiée avec la clé publique");
+const cl = JSON.parse(P.unb(m[2]).toString()); ok(cl.aud === "https://fcm.googleapis.com" && cl.exp > Date.now() / 1000, "audience = origine du service de notifications, expiration valide");
+require("node:fs").rmSync("/tmp/vapid-test-" + process.pid + ".json", { force: true });
+console.log(`\n${n} vérifications réussies`);
