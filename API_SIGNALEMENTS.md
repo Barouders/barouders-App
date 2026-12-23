@@ -184,3 +184,7 @@ Un numéro n'est jamais écrit dans le texte libre (le serveur le refuse toujour
 - L'auteur peut donner son numéro à UN répondant précis : `POST /help/<id>/phone` avec `{"reply": "<id de la réponse>", "phone": "…"}` (jeton de l'auteur). Ce répondant le lit avec `GET /help/<id>/phone?reply=<id>` (son jeton). Les autres répondants n'y ont pas accès.
 
 Les numéros disparaissent avec la demande (suppression des échanges après la clôture). Ils ne sont jamais dans la liste publique. Format accepté : 6 à 15 chiffres, avec `+`, espaces, points, tirets et parenthèses. Les textes de confidentialité doivent mentionner ce traitement : à faire valider par un professionnel (RGPD).
+
+## Prévenir l'auteur d'une demande quand un voyageur répond (v1.4.11)
+
+À l'envoi d'une demande, le serveur retient l'identifiant d'appareil (`X-Device`) de l'auteur, sans l'adresse IP. Quand un voyageur répond, une notification « Un voyageur propose de vous aider » part vers cet appareil, s'il a activé les notifications. Elle ne contient ni le message ni le pseudo du répondant. Effacé avec la demande.
