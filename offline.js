@@ -142,13 +142,14 @@
     water: ['node["amenity"="drinking_water"]', 'node["amenity"="water_point"]', 'node["man_made"="water_tap"]["drinking_water"!="no"]'],
     fuel: ['node["amenity"="fuel"]', 'way["amenity"="fuel"]'],
     pharmacy: ['node["amenity"="pharmacy"]'],
-    hospital: ['node["amenity"="hospital"]', 'way["amenity"="hospital"]'],
+    hospital: ['node["amenity"="hospital"]', 'way["amenity"="hospital"]', 'relation["amenity"="hospital"]'],
     garage: ['node["shop"="car_repair"]', 'way["shop"="car_repair"]'],
     tyres: ['node["shop"="tyres"]', 'way["shop"="tyres"]'],
     /* catégories ajoutées pour le Tableau de bord : demandées une par une, jamais dans les téléchargements de zone */
-    camp: ['node["tourism"="camp_site"]', 'way["tourism"="camp_site"]', 'node["tourism"="caravan_site"]', 'way["tourism"="caravan_site"]'],
-    police: ['node["amenity"="police"]', 'way["amenity"="police"]'],
-    fire: ['node["amenity"="fire_station"]', 'way["amenity"="fire_station"]']
+    camp: ['node["tourism"="camp_site"]', 'way["tourism"="camp_site"]', 'relation["tourism"="camp_site"]'],
+    rv: ['node["tourism"="caravan_site"]', 'way["tourism"="caravan_site"]', 'relation["tourism"="caravan_site"]'],
+    police: ['node["amenity"="police"]', 'way["amenity"="police"]', 'relation["amenity"="police"]'],
+    fire: ['node["amenity"="fire_station"]', 'way["amenity"="fire_station"]', 'relation["amenity"="fire_station"]']
   };
   var BASE_TYPES = ["water", "fuel", "pharmacy", "hospital", "garage", "tyres"];
   function typeOf(tags) {
@@ -158,7 +159,8 @@
     if (tags.amenity === "hospital") return "hospital";
     if (tags.shop === "car_repair") return "garage";
     if (tags.shop === "tyres") return "tyres";
-    if (tags.tourism === "camp_site" || tags.tourism === "caravan_site") return "camp";
+    if (tags.tourism === "camp_site") return "camp";
+    if (tags.tourism === "caravan_site") return "rv";
     if (tags.amenity === "police") return "police";
     if (tags.amenity === "fire_station") return "fire";
     return "other";

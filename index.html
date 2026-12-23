@@ -10,7 +10,7 @@
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>Barouders &amp; Co – Entraide voyageurs</title>
-<script src="config.js?v=145"></script>
+<script src="config.js?v=146"></script>
 <script>
 /* Appareils sans GPS (tablettes Wi-Fi) : si la haute précision échoue, on retente avec la position réseau (Wi-Fi / antennes). */
 (function(){try{var g=navigator.geolocation;if(!g||g.__ba)return;var o=g.getCurrentPosition.bind(g);
@@ -857,14 +857,47 @@ function IdeaMap({items,sel,onSel,label,line,line2,fitKey}){
 /* ---------- Données réelles autour de moi : GPS + Overpass + Open-Meteo, avec repli hors-ligne.
    La carte du Tableau de bord (OsmMap) affiche ces points quand « real » est actif. ---------- */
 const okWx=j=>!!(j&&j.current&&j.daily&&Array.isArray(j.daily.time)&&["weather_code","temperature_2m_min","temperature_2m_max","precipitation_sum","wind_gusts_10m_max"].every(k=>Array.isArray(j.daily[k])));
+/* Services d'urgence : vraies données OpenStreetMap autour de la position, avec numéro, itinéraire et repli hors ligne */
+function SvcPanel({tl,sv,emMain,me,setMe}){
+ const [cat,setCat]=useState("all"),[items,setItems]=useState(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[cached,setCached]=useState(false);
+ const types={all:["hospital","fire","police"],hosp:["hospital"],fire:["fire"],police:["police"],pharm:["pharmacy"]}[cat];
+ const run=c=>{if(!window.BAOff){setMsg(tl("Données indisponibles sur cet appareil.","Data unavailable on this device."));return}
+  setBusy(true);setMsg("");
+  BAOff.poiLive(c.la,c.lo,25,types).then(r=>r.items.length?r:BAOff.poiLive(c.la,c.lo,60,types)).then(r=>{setItems(r.items);setCached(r.cached);if(!r.items.length)setMsg(r.cached?tl("Réseau indisponible et aucun point enregistré ici.","Network unavailable and no saved point here."):tl("Aucun service trouvé à moins de 60 km. Appelez le "+emMain+".","None found within 60 km. Call "+emMain+"."))}).catch(()=>setMsg(tl("Chargement impossible. Réessayez.","Could not load. Try again."))).then(()=>setBusy(false))};
+ useEffect(()=>{if(me)run(me)},[cat,me&&me.la,me&&me.lo]);
+ const locate=()=>{if(!navigator.geolocation){setMsg(tl("Localisation indisponible sur cet appareil.","Location unavailable on this device."));return}
+  setBusy(true);setMsg(tl("Recherche de votre position…","Finding your position…"));
+  navigator.geolocation.getCurrentPosition(p=>{const c={la:p.coords.latitude,lo:p.coords.longitude,t:Date.now()};try{localStorage.setItem("ba-lastpos",JSON.stringify(c))}catch(e){}setMe(c)},
+   e=>{setBusy(false);setMsg(e.code===1?tl("Localisation refusée : autorisez-la dans les réglages du navigateur.","Location denied: allow it in your browser settings."):tl("Position GPS indisponible. Réessayez à l’extérieur.","GPS position unavailable. Try outdoors."))},{enableHighAccuracy:true,timeout:15000,maximumAge:30000})};
+ let list=(items||[]).slice().sort((a,b)=>a.d-b.d);
+ if(cat==="all"){const lim={hospital:3,fire:2,police:2},n={};list=list.filter(x=>{n[x.type]=(n[x.type]||0)+1;return n[x.type]<=lim[x.type]})}else list=list.slice(0,6);
+ const E={hospital:"🏥",fire:"🚒",police:"🚓",pharmacy:"💊"},K={hospital:sv.kind.hosp,fire:sv.kind.fire,police:sv.kind.police,pharmacy:tl("Pharmacie","Pharmacy")};
+ const links=x=>{const c=x.lat.toFixed(6)+","+x.lon.toFixed(6),n=encodeURIComponent(x.name||"");return[["Google Maps","https://www.google.com/maps/dir/?api=1&destination="+c+"&travelmode=driving"],["Apple Plans","https://maps.apple.com/?daddr="+c+"&dirflg=d&q="+n],["Organic Maps","om://map?v=1&ll="+c+"&n="+n]]};
+ const fmt=k=>k<1?Math.round(k*1000)+" m":(k<10?k.toFixed(1):Math.round(k))+" km";
+ return <div id="svc-panel" className="space-y-2"><div className="font-semibold">{sv.h}</div>
+  <div className="text-[11px] text-slate-500 dark:text-slate-400">{tl("Les plus proches de votre position réelle (à vol d’oiseau).","Nearest to your real position (as the crow flies).")}</div>
+  <div className="rounded-xl bg-red-50 dark:bg-red-950/40 text-red-900 dark:text-red-100 px-3 py-2 text-xs font-semibold">{sv.life(emMain)}</div>
+  <button id="svc-locate" onClick={locate} disabled={busy} className="w-full rounded-xl bg-teal-700 text-white font-bold text-sm py-2.5 disabled:opacity-60">📍 {busy?tl("Chargement…","Loading…"):me?tl("Actualiser ma position","Refresh my position"):tl("Me localiser","Locate me")}</button>
+  <div className="grid grid-cols-5 gap-1.5">{["all","hosp","fire","police","pharm"].map(k=><button key={k} id={"svc-cat-"+k} onClick={()=>setCat(k)} aria-pressed={cat===k} className={`min-h-[4rem] px-0.5 py-1.5 rounded-xl text-[11px] leading-tight text-center font-bold break-words ${cat===k?"bg-red-700 text-white":"bg-slate-200 dark:bg-slate-700"}`}><span className="block text-xl leading-none mb-0.5" aria-hidden="true">{k==="all"?"🆘":k==="pharm"?"💊":({hosp:"🏥",fire:"🚒",police:"🚓"})[k]}</span>{k==="all"?sv.all:k==="pharm"?tl("Pharmacie","Pharmacy"):sv.cats[k]}</button>)}</div>
+  {msg&&<div role="status" className="text-xs text-amber-700 dark:text-amber-300 font-semibold">{msg}</div>}
+  {!me&&!busy&&<p className="text-xs text-slate-500 dark:text-slate-400">{tl("Touchez « Me localiser » pour afficher les services autour de vous.","Tap “Locate me” to show the services around you.")}</p>}
+  {cached&&list.length>0&&<div className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">{tl("Points enregistrés sur cet appareil (peuvent être périmés).","Points saved on this device (may be out of date).")}</div>}
+  {list.map((x,i)=><div key={x.id} className="rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3"><div className="flex items-start gap-3"><div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-950 grid place-items-center text-xl shrink-0">{E[x.type]}</div><div className="flex-1 min-w-0"><div className="flex items-start gap-2"><div className="font-bold text-sm flex-1">{x.name||K[x.type]}</div>{i===0&&<span className="text-[10px] font-bold rounded-full px-2 py-0.5 bg-red-700 text-white shrink-0">{sv.first}</span>}</div>
+   <div className="text-xs text-slate-500 dark:text-slate-400">{K[x.type]} · {fmt(x.d)}{x.info&&x.info.emergency==="yes"?" · "+tl("urgences","emergency dept"):""}</div>
+   {x.info&&x.info.hours&&<div className="text-[11px] text-slate-600 dark:text-slate-300">🕒 {x.info.hours}</div>}
+   <div className="flex flex-wrap items-center gap-1.5 pt-1.5">{x.info&&x.info.phone&&<a href={"tel:"+x.info.phone.replace(/[^+\d]/g,"")} className="rounded-lg bg-red-600 text-white px-3 py-1.5 text-xs font-bold">📞 {tl("Appeler","Call")}</a>}</div>
+   <details className="pt-1"><summary className="text-xs font-bold text-teal-700 dark:text-teal-300 cursor-pointer">{sv.go}</summary><div className="flex flex-wrap gap-1.5 pt-1.5">{links(x).map(([n,u])=><a key={n} href={u} target={u.indexOf("http")===0?"_blank":undefined} rel="noopener noreferrer" className="rounded-lg bg-slate-100 dark:bg-slate-700 px-2.5 py-1.5 text-xs font-semibold">{n}</a>)}</div></details></div></div></div>)}
+  <div className="text-[11px] text-slate-500 dark:text-slate-400">{tl("Données OpenStreetMap, parfois incomplètes : en cas de doute, appelez le "+emMain+". Les gardes de pharmacie changent chaque nuit : vérifiez avant de vous déplacer. Médecins et ostéopathes ne sont plus listés tant qu’aucune source fiable n’est branchée.","OpenStreetMap data, sometimes incomplete: if in doubt, call "+emMain+". Pharmacy on-call rotas change nightly: check before travelling. Doctors and osteopaths are no longer listed until a reliable source is connected.")}</div></div>}
+
 const LV_CATS=[
  {k:"water",ic:"💧",fr:"Eau",en:"Water",types:["water"],on:"bg-sky-700 text-white",off:"bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200"},
  {k:"fuel",ic:"⛽",fr:"Stations-service",en:"Fuel stations",types:["fuel"],on:"bg-orange-600 text-white",off:"bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200"},
  {k:"camp",ic:"⛺",fr:"Campings",en:"Campsites",types:["camp"],on:"bg-green-700 text-white",off:"bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-200"},
+ {k:"rv",ic:"🚐",fr:"Aires camping-cars",en:"Motorhome sites",types:["rv"],on:"bg-lime-700 text-white",off:"bg-lime-100 text-lime-900 dark:bg-lime-950 dark:text-lime-200"},
  {k:"urg",ic:"🚑",fr:"Urgences 24h/24",en:"Emergency 24/7",types:["hospital","police","fire"],on:"bg-red-700 text-white",off:"bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200"}];
-const LV_ICO={water:"💧",fuel:"⛽",camp:"⛺",hospital:"🏥",police:"👮",fire:"🚒"};
-const LV_COL={water:"#0284c7",fuel:"#ea580c",camp:"#15803d",hospital:"#dc2626",police:"#1d4ed8",fire:"#b91c1c"};
-const LV_NAME={water:["Point d’eau","Water point"],fuel:["Station-service","Fuel station"],camp:["Camping","Campsite"],hospital:["Hôpital / urgences","Hospital / ER"],police:["Police","Police"],fire:["Pompiers","Fire station"]};
+const LV_ICO={water:"💧",fuel:"⛽",camp:"⛺",rv:"🚐",pharmacy:"💊",hospital:"🏥",police:"👮",fire:"🚒"};
+const LV_COL={water:"#0284c7",fuel:"#ea580c",camp:"#15803d",rv:"#4d7c0f",pharmacy:"#059669",hospital:"#dc2626",police:"#1d4ed8",fire:"#b91c1c"};
+const LV_NAME={water:["Point d’eau","Water point"],fuel:["Station-service","Fuel station"],camp:["Camping","Campsite"],rv:["Aire camping-cars","Motorhome site"],pharmacy:["Pharmacie","Pharmacy"],hospital:["Hôpital / urgences","Hospital / ER"],police:["Police","Police"],fire:["Pompiers","Fire station"]};
 /* Les 5 points les plus proches de chaque catégorie cochée (pour la carte ET pour les listes). Urgences : au moins 1 hôpital, 1 police, 1 pompiers s'il y en a. */
 function lvNearest(poi,me,sel,km){
  const out={};if(!poi||!me)return out;
@@ -876,14 +909,17 @@ function lvNearest(poi,me,sel,km){
   out[c.k]=r});
  return out}
 function LivePanel({tl,me,setMe,poi,setPoi,real,setReal,km,setKm,sel,setSel,trig,onSvc}){
- const [wx,setWx]=useState(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[cached,setCached]=useState(false),[onl,setOnl]=useState(navigator.onLine!==false),done=useRef({});
+ const [wx,setWx]=useState(null),[place,setPlace]=useState(""),[busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[cached,setCached]=useState(false),[onl,setOnl]=useState(navigator.onLine!==false),done=useRef({});
  useEffect(()=>{const a=()=>setOnl(true),b=()=>setOnl(false);window.addEventListener("online",a);window.addEventListener("offline",b);return()=>{window.removeEventListener("online",a);window.removeEventListener("offline",b)}},[]);
  useEffect(()=>{ /* au premier affichage : seulement ce qui est déjà enregistré, aucune requête réseau vers Overpass */
-  if(me&&!poi&&window.BAOff)BAOff.poiNear(me.la,me.lo,50,["water","fuel","camp","hospital","police","fire"]).then(a=>{if(a.length){setPoi(a);setCached(true)}}).catch(()=>{});
+  if(me&&!poi&&window.BAOff)BAOff.poiNear(me.la,me.lo,50,["water","fuel","camp","rv","hospital","police","fire"]).then(a=>{if(a.length){setPoi(a);setCached(true)}}).catch(()=>{});
   if(me)BAF(wxUrl(me.la,me.lo)).then(r=>r.json().then(j=>{if(okWx(j))setWx({j,stale:true})})).catch(()=>{})
  },[]);
  const wxUrl=(la,lo)=>"https://api.open-meteo.com/v1/forecast?latitude="+la.toFixed(4)+"&longitude="+lo.toFixed(4)+"&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max&timezone=auto&forecast_days=5";
- const loadWx=c=>BAF(wxUrl(c.la,c.lo)).then(r=>{const st=!!r.headers.get("X-BA-Offline");return r.json().then(j=>{if(okWx(j))setWx({j,stale:st});else throw 0})}).catch(()=>setMsg(m=>m||tl("Météo indisponible pour le moment.","Weather unavailable right now.")));
+ const loadPlace=c=>{const key=c.la.toFixed(2)+","+c.lo.toFixed(2);let cc={};try{cc=JSON.parse(localStorage.getItem("ba-place")||"{}")}catch(e){}
+  if(cc.k===key&&cc.n){setPlace(cc.n);return}
+  fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&accept-language="+tl("fr","en")+"&lat="+c.la.toFixed(5)+"&lon="+c.lo.toFixed(5)).then(r=>r.json()).then(j=>{const a=j&&j.address||{},n=[a.city||a.town||a.village||a.municipality||a.county||"",a.postcode?"("+a.postcode.slice(0,2)+")":"",a.country||""].filter(Boolean).join(" ");if(n){setPlace(n);try{localStorage.setItem("ba-place",JSON.stringify({k:key,n}))}catch(e){}}}).catch(()=>{})};
+ const loadWx=c=>{loadPlace(c);return BAF(wxUrl(c.la,c.lo)).then(r=>{const st=!!r.headers.get("X-BA-Offline");return r.json().then(j=>{if(okWx(j))setWx({j,stale:st});else throw 0})}).catch(()=>setMsg(m=>m||tl("Météo indisponible pour le moment.","Weather unavailable right now.")))};
  /* Charge seulement les catégories cochées qui ne sont pas déjà chargées pour cette position et ce rayon */
  const loadCats=(c,k,s,force)=>{
   if(!window.BAOff)return Promise.resolve();
@@ -900,7 +936,7 @@ function LivePanel({tl,me,setMe,poi,setPoi,real,setReal,km,setKm,sel,setSel,trig
   const s=s0||sel;
   if(!navigator.geolocation){setMsg(tl("Localisation indisponible sur cet appareil.","Location unavailable on this device."));return}
   setBusy(true);setMsg(tl("Recherche de votre position…","Finding your position…"));
-  navigator.geolocation.getCurrentPosition(p=>{const c={la:p.coords.latitude,lo:p.coords.longitude};try{localStorage.setItem("ba-lastpos",JSON.stringify(c))}catch(e){}setMe(c);setReal(true);setMsg("");
+  navigator.geolocation.getCurrentPosition(p=>{const c={la:p.coords.latitude,lo:p.coords.longitude,t:Date.now()};try{localStorage.setItem("ba-lastpos",JSON.stringify(c))}catch(e){}setMe(c);setReal(true);setMsg("");
     Promise.all([loadCats(c,km,s,true),s.wx?loadWx(c):null]).catch(()=>{}).then(()=>setBusy(false))},
    e=>{setBusy(false);setMsg(e.code===1?tl("Localisation refusée : autorisez-la dans les réglages du navigateur.","Location denied: allow it in your browser settings."):tl("Position GPS indisponible. Réessayez à l’extérieur.","GPS position unavailable. Try outdoors."))},{enableHighAccuracy:true,timeout:15000,maximumAge:30000})};
  const toggle=k=>{const n={...sel,[k]:!sel[k]};setSel(n);if(!n[k])return;
@@ -936,6 +972,7 @@ function LivePanel({tl,me,setMe,poi,setPoi,real,setReal,km,setKm,sel,setSel,trig
    {c.k==="urg"&&onSvc&&<button id="lv-svc" onClick={onSvc} className="w-full rounded-xl border-2 border-red-300 text-red-800 dark:text-red-200 font-semibold text-xs py-1.5">🚑 {tl("Voir la cartographie des services d’urgence (Secours)","See the emergency services map (Rescue)")}</button>}
   </div>})}
   {sel.wx&&<div>
+   {me&&<div id="lv-wx-place" className="text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-700 px-2.5 py-1.5 mb-1.5">📍 {tl("Météo pour","Weather for")} : {place||tl("votre position","your position")} <span className="font-normal text-slate-500 dark:text-slate-400">· {me.la.toFixed(3)}, {me.lo.toFixed(3)} · {me.t?tl("position relevée à ","position taken at ")+new Date(me.t).toLocaleTimeString(tl("fr-FR","en-GB"),{hour:"2-digit",minute:"2-digit"}):tl("dernière position connue","last known position")}</span></div>}
    {!jd&&<p className="text-xs text-slate-500 dark:text-slate-400">{tl("Touchez « Me localiser » pour afficher la météo à votre position.","Tap “Locate me” to show the weather at your position.")}</p>}
    {jd&&<><div className="flex items-center gap-3"><div className="text-5xl" aria-hidden="true">{wxIco(jd.current.weather_code)}</div><div><div className="text-3xl font-bold">{Math.round(jd.current.temperature_2m)}°C</div><div className="text-xs text-slate-600 dark:text-slate-300">{tl("Ressenti","Feels like")} {Math.round(jd.current.apparent_temperature)}° · {tl("vent","wind")} {Math.round(jd.current.wind_speed_10m)} km/h, {tl("rafales","gusts")} {Math.round(jd.current.wind_gusts_10m)}</div></div></div>
     {wx.stale&&<div className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 pt-1">{tl("Météo enregistrée sur cet appareil (peut être périmée).","Weather saved on this device (may be out of date).")}</div>}
@@ -1713,14 +1750,7 @@ const goTab=i=>{setTab(i);setMenuOpen(false);setHome(false)};
    <div className="px-4 pb-6"><button onClick={()=>setSvcOpen(true)} className="w-full rounded-xl bg-white/90 dark:bg-slate-800 border border-red-300 dark:border-red-800 text-red-800 dark:text-red-200 py-2.5 text-sm font-bold flex items-center justify-center gap-2">🚑 {sv.link}</button></div>
   </div></div>;
 
- const svcEl=<div className="space-y-2"><div className="font-semibold">{sv.h}</div><div className="text-[11px] text-slate-500 dark:text-slate-400">{sv.scope}</div>
-    <div className="rounded-xl bg-red-50 dark:bg-red-950/40 text-red-900 dark:text-red-100 px-3 py-2 text-xs font-semibold">{sv.life(emMain)}</div>
-    <div className="grid grid-cols-4 gap-1.5">{["all","hosp","fire","police","pharm","doc","osteo"].map(k=><button key={k} onClick={()=>setSvcCat(k)} aria-pressed={svcCat===k} className={`min-h-[4rem] px-0.5 py-1.5 rounded-xl text-[11px] leading-tight text-center font-bold break-words ${svcCat===k?"bg-red-700 text-white":"bg-slate-200 dark:bg-slate-700"}`}><span className="block text-xl leading-none mb-0.5" aria-hidden="true">{k==="all"?"🆘":SVC_E[k]}</span>{k==="all"?sv.all:sv.cats[k]}</button>)}</div>
-    {svcShown.map((x,i)=><div key={x.id} className={`${card} p-3 flex items-start gap-3`}><div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-950 grid place-items-center text-xl shrink-0">{SVC_E[x.k]}</div><div className="flex-1 min-w-0"><div className="flex items-start gap-2"><div className="font-bold text-sm flex-1">{x.n}</div>{i===0&&<span className="text-[10px] font-bold rounded-full px-2 py-0.5 bg-red-700 text-white shrink-0">{sv.first}</span>}</div><div className="text-xs text-slate-500 dark:text-slate-400">{sv.kind[x.k]} · {x.d} {sv.km}</div><div className="text-xs font-semibold text-green-700 dark:text-green-300 mt-0.5">{sv.h24[x.k]}</div>
-     {x.pk&&<div className="mt-1 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 px-2 py-1 text-[11px] text-sky-900 dark:text-sky-100"><span className="font-bold">🅿️ {tl("Parking","Parking")}</span> · {(()=>{const h=String(x.ph).replace(".",lang==="en"?".":",");return x.pk==="ext"?tl("plein air, sans limite de hauteur","open air, no height limit"):x.pk==="cov"?`${tl("hauteur max","max height")} ${h} m`:`${tl("couvert","covered")} : ${tl("hauteur max","max height")} ${h} m · ${tl("plein air : sans limite","open air: no limit")}`})()}<span className="block text-slate-500 dark:text-slate-400">{tl("À confirmer sur place, surtout en fourgon, camion ou 4x4 équipé.","Check on site, especially in a van, truck or equipped 4x4.")}</span></div>}
-     <a target="_blank" rel="noopener" href={`https://www.openstreetmap.org/?mlat=${(LAT+x.d*Math.cos(rad(x.a))/111).toFixed(5)}&mlon=${(LON+x.d*Math.sin(rad(x.a))/(111*Math.cos(rad(LAT)))).toFixed(5)}#map=14`} className="inline-block mt-1.5 rounded-lg bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 px-3 py-1.5 text-xs font-bold">{sv.go}</a></div></div>)}
-    {(svcCat==="doc"||svcCat==="osteo")&&<div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-100 px-3 py-2 text-xs font-semibold">{sv.nonUrg}</div>}
-    <div className="text-[11px] text-slate-500 dark:text-slate-400">{sv.note}</div></div>;
+ const svcEl=<SvcPanel tl={tl} sv={sv} emMain={emMain} me={liveMe} setMe={setLiveMe}/>;
  const svcSheet=svcOpen&&<div className="absolute inset-0 z-40 flex flex-col bg-slate-50 dark:bg-slate-900"><div className="flex items-center gap-3 px-3 py-2.5 bg-red-800 text-white"><button onClick={()=>setSvcOpen(false)} aria-label={t.close}><I n="back"/></button><div className="font-semibold flex-1">{sv.h}</div><span className="text-xl">🚑</span></div><div className="flex-1 overflow-y-auto p-4 space-y-3">{svcEl}<button onClick={()=>{setLiveTrig(n=>n+1);setSvcOpen(false);setAbsOpen(false);setTab(0)}} className="w-full rounded-xl bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 py-3 text-sm font-bold">{sv.onMap}</button></div></div>;
 
  const vgEl=<div className="space-y-2"><div className="font-semibold">⚠️ {vgt.tmpH}</div><div className="text-xs text-slate-600 dark:text-slate-300">{vgt.tmpIntro}</div>
