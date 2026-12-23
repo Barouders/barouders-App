@@ -156,3 +156,22 @@ Règles côté serveur :
 - Plafond quotidien par appareil (12 par défaut). Un abonnement qui répond 404 ou 410 est supprimé.
 - Une notification ouvre l'application sur les alertes (`?push=rb`) ou sur les demandes d'aide (`?push=xh`).
 - Sur iPhone, les notifications ne fonctionnent que si l'application est ajoutée à l'écran d'accueil (iOS 16.4 ou plus récent).
+
+## Niveaux de danger d'incendie (v1.4.8)
+
+Le serveur relaie les niveaux publiés par les services officiels (Météo-France, AEMET, IPMA, protections civiles de Sardaigne et de Grèce). Il ne les calcule pas : une personne ou un script les publie, avec la source et le lien de la carte officielle. L'application affiche toujours la source, la date de validité et l'heure de publication, et renvoie vers la carte officielle, qui fait foi.
+
+Destinations : `FR`, `ES`, `PT`, `SAR` (Sardaigne), `GR`, `CRE` (Crète). Niveau commun : 0 faible, 1 modéré, 2 élevé, 3 très élevé ou extrême. `label` garde le libellé officiel d'origine (« Orange », « Catégorie 4 », « Muito elevado »…).
+
+Lecture publique : `GET /fire/level?dest=FR` (ou sans `dest` pour tout). Ne renvoie que les lignes encore valables (`validFor` aujourd'hui ou plus tard) et publiées il y a moins de 72 h.
+
+Publication (jeton d'administration) :
+
+```
+curl -X POST https://VOTRE-SERVEUR/admin/fire \
+  -H "Authorization: Bearer VOTRE_ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '[{"dest":"FR","zone":"Hérault","level":2,"label":"Orange","validFor":"2026-07-09",
+        "source":"Météo-France · Météo des forêts","url":"https://meteofrance.com/meteo-des-forets"}]'
+```
+
+`source` est obligatoire, `url` doit être en https, 200 lignes au plus par appel. Une ligne de même destination, zone et date en remplace une ancienne.
