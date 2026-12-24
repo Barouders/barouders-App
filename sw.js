@@ -3,7 +3,7 @@
    - tuiles de carte : lues depuis le cache des zones téléchargées (jamais écrites ici)
    - page de secours hors-ligne
    Changer VERSION à chaque déploiement pour forcer la mise à jour.                       */
-const VERSION = "ba-v1.4.11";
+const VERSION = "ba-v1.4.13";
 const SHELL_CACHE = "ba-shell-" + VERSION;
 const TILE_CACHE = "ba-tiles-v1";           // rempli par offline.js (zones téléchargées)
 try { importScripts("config.js"); } catch (e) {}
@@ -11,7 +11,7 @@ const CFG = self.BA_CFG || {};
 
 const SHELL = [
   "./", "index.html", "offline.html", "offline.js", "config.js", "manifest.json", "logo.svg",
-  "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png"
+  "icons/icon-192.png?v=2", "icons/icon-512.png?v=2", "icons/icon-maskable-512.png?v=2"
 ];
 /* Bibliothèques chargées depuis des CDN : mises en cache pour fonctionner sans réseau
    (réponses opaques acceptées). À auto-héberger en production (voir README). */
@@ -126,7 +126,7 @@ self.addEventListener("push", (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (_) { d = { t: "Barouders & Co", b: event.data ? event.data.text() : "" }; }
   event.waitUntil(self.registration.showNotification(String(d.t || "Barouders & Co"), {
-    body: String(d.b || ""), tag: d.tag ? String(d.tag) : undefined, icon: "icons/icon-192.png", badge: "icons/icon-192.png",
+    body: String(d.b || ""), tag: d.tag ? String(d.tag) : undefined, icon: "icons/icon-192.png?v=2", badge: "icons/icon-192.png?v=2",
     data: { k: d.k === "xh" ? "xh" : d.k === "rb" ? "rb" : "" },
   }));
 });
