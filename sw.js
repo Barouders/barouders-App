@@ -3,7 +3,7 @@
    - tuiles de carte : lues depuis le cache des zones téléchargées (jamais écrites ici)
    - page de secours hors-ligne
    Changer VERSION à chaque déploiement pour forcer la mise à jour.                       */
-const VERSION = "ba-v1.4.13";
+const VERSION = "ba-v1.4.15";
 const SHELL_CACHE = "ba-shell-" + VERSION;
 const TILE_CACHE = "ba-tiles-v1";           // rempli par offline.js (zones téléchargées)
 try { importScripts("config.js"); } catch (e) {}
