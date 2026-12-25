@@ -116,6 +116,8 @@ Règles :
 | `GET` | `/help?country=<MA>&area=<zone>&since=<ms>` | Demandes ouvertes, positions floutées, pour les régions où le voyageur s'est déclaré. |
 | `POST` | `/help/<id>/replies` | Un voyageur propose son aide (message court, pseudonyme). Réponse `201`. |
 | `GET` | `/help/<id>/replies` | Réponses, pour l'auteur (jeton de gestion) et pour les répondants. |
+| `POST` | `/help/<id>/messages` | Discussion de groupe de la demande. Corps : `{"message":"…","reply":"<id de réponse>"}` (le répondant ajoute son `reply`, l'auteur non). En-tête `X-Token` : jeton de l'auteur ou du répondant. Ni numéro, ni e-mail, ni lien. `201`. |
+| `GET` | `/help/<id>/messages?since=<ms>&reply=<id>` | Fil de discussion : les réponses puis les messages, par ordre chronologique, avec `mine` pour l'appelant. Lisible aussi après la clôture. |
 | `POST` | `/help/<id>/close` | L'auteur clôt la demande (« résolu » ou « annulé »), avec son jeton. |
 | `POST` | `/travellers` | Déclare un voyageur sur une région et des dates (pas de position en continu). Retire à l'expiration. |
 | `POST` | `/help/<id>/report` | Signale un abus (demande fausse, commerciale, harcelante). |
