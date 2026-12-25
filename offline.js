@@ -356,6 +356,31 @@
       return poiNear(lat, lon, km, types).then(function (items) { return { items: items, cached: true }; });
     });
   }
+
+  /* ---------- Parkings à moins de 300 m d'un service d'urgence (OpenStreetMap), à la demande, mémorisés 14 jours ---------- */
+  var PK_Q = Promise.resolve();
+  function parkingFor(x) {
+    var key = "ba-park-" + x.id, now = Date.now();
+    try { var c = JSON.parse(localStorage.getItem(key) || "null"); if (c && now - c.t < 14 * 864e5) return Promise.resolve(c.v); } catch (e) { /* ignoré */ }
+    var job = PK_Q.then(function () {
+      if (navigator.onLine === false) throw new Error("hors-ligne");
+      var q = '[out:json][timeout:25];nwr["amenity"="parking"](around:300,' + x.lat.toFixed(5) + "," + x.lon.toFixed(5) + ");out center tags 25;";
+      return fetch(CFG.overpassUrl, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } })
+        .then(function (r) { if (!r.ok) throw new Error("Overpass " + r.status); return r.json(); });
+    }).then(function (j) {
+      var items = (j.elements || []).map(function (el) {
+        var tg = el.tags || {}, la = el.lat != null ? el.lat : el.center && el.center.lat, lo = el.lon != null ? el.lon : el.center && el.center.lon;
+        if (la == null || lo == null) return null;
+        if (tg.parking === "street_side" || tg.parking === "lane" || tg.access === "private") return null;
+        return { d: hav(x.lat, x.lon, la, lo), name: tg.name || "", height: tg.maxheight || "", length: tg.maxlength || "", hgv: tg["capacity:hgv"] || "", bus: tg["capacity:bus"] || "", kind: tg.parking || "", fee: tg.fee || "", access: tg.access || "" };
+      }).filter(Boolean).sort(function (a, b) { return a.d - b.d; });
+      var v = { items: items };
+      try { localStorage.setItem(key, JSON.stringify({ t: now, v: v })); } catch (e) { /* ignoré */ }
+      return v;
+    });
+    PK_Q = job.catch(function () {}).then(function () { return new Promise(function (r) { setTimeout(r, 700); }); });
+    return job;
+  }
   function firesNear(lat, lon, km) { return getAll("fires").then(function (a) { return near(a, lat, lon, km || 50); }); }
   function alertsAll() { return getAll("alerts"); }
   function counts() {
@@ -371,7 +396,7 @@
 
   window.BAOff = {
     fetch: bfetch, downloadArea: downloadArea, plan: plan, areas: areas, deleteArea: deleteArea, clearAll: clearAll,
-    poiNear: poiNear, poiLive: poiLive, firesNear: firesNear, alerts: alertsAll, counts: counts, storage: storage,
+    poiNear: poiNear, poiLive: poiLive, parkingFor: parkingFor, firesNear: firesNear, alerts: alertsAll, counts: counts, storage: storage,
     bboxAround: bboxAround, hav: hav, TILE_CACHE: TILE_CACHE,
     online: function () { return navigator.onLine !== false; }
   };
