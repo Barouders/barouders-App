@@ -190,3 +190,9 @@ Les numéros disparaissent avec la demande (suppression des échanges après la 
 ## Prévenir l'auteur d'une demande quand un voyageur répond (v1.4.11)
 
 À l'envoi d'une demande, le serveur retient l'identifiant d'appareil (`X-Device`) de l'auteur, sans l'adresse IP. Quand un voyageur répond, une notification « Un voyageur propose de vous aider » part vers cet appareil, s'il a activé les notifications. Elle ne contient ni le message ni le pseudo du répondant. Effacé avec la demande.
+
+## Photos dans la discussion d'une demande (v1.5.6)
+- `POST /help/:id/photo` `{photo:"data:image/jpeg;base64,…", reply?, pseudo?, caption?}` (jeton auteur ou répondant) : JPEG seulement, 320 Ko max, **3 photos au plus par personne et par demande**, métadonnées (EXIF/GPS) retirées par le serveur. Réponse `201 {id,left}`.
+- `GET /help/:id/photo/:mid[?reply=]` (jeton auteur ou répondant) : `{photo:"data:image/jpeg;base64,…"}`. Jamais en cache (`no-store`).
+- `GET /help/:id/messages` : les messages-photos portent `photo:true` (sans le contenu).
+- Les photos sont visibles par tous les participants de la discussion et supprimées avec la demande.

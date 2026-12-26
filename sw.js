@@ -3,7 +3,7 @@
    - tuiles de carte : lues depuis le cache des zones téléchargées (jamais écrites ici)
    - page de secours hors-ligne
    Changer VERSION à chaque déploiement pour forcer la mise à jour.                       */
-const VERSION = "ba-v1.5.5";
+const VERSION = "ba-v1.5.7";
 const SHELL_CACHE = "ba-shell-" + VERSION;
 const TILE_CACHE = "ba-tiles-v1";           // rempli par offline.js (zones téléchargées)
 try { importScripts("config.js"); } catch (e) {}
@@ -59,6 +59,7 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
+  if (/\.(mp4|webm)$/.test(url.pathname)) return;   // vidéo : laisser le navigateur gérer (lecture par morceaux)
 
   /* 0. API d'échange (signalements, demandes d'aide, réponses, push) : réseau seulement, JAMAIS de cache.
         Les réponses privées (jeton de l'auteur) ne doivent pas être conservées sur l'appareil par le service worker. */
