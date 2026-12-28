@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png?v=2">
 <link rel="apple-touch-icon" href="icons/icon-192.png?v=2">
 <title>Barouders &amp; Co – Entraide voyageurs</title>
-<script src="config.js?v=1620"></script>
+<script src="config.js?v=1621"></script>
 <script>
 /* Appareils sans GPS (tablettes Wi-Fi) : si la haute précision échoue, on retente avec la position réseau (Wi-Fi / antennes). */
 (function(){try{var g=navigator.geolocation;if(!g||g.__ba)return;var o=g.getCurrentPosition.bind(g);
@@ -68,6 +68,8 @@ body{background:#e2e8f0}
 .leaflet-zoom-anim .leaflet-zoom-animated{transition:transform .25s cubic-bezier(0,0,.25,1)}
 .leaflet-touch-drag{touch-action:pinch-zoom}.leaflet-touch-drag.leaflet-touch-zoom{touch-action:none}
 .leaflet-interactive{cursor:pointer}
+.leaflet-pane>svg path.leaflet-interactive{pointer-events:visiblePainted;pointer-events:auto}
+.leaflet-tooltip{position:absolute;padding:3px 8px;background:#fff;color:#111827;border:1px solid #64748b;border-radius:6px;white-space:nowrap;pointer-events:none;font-size:12px;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .leaflet-control{position:relative;z-index:800;pointer-events:auto}
 .leaflet-top,.leaflet-bottom{position:absolute;z-index:1000;pointer-events:none}
 .leaflet-bottom{bottom:0}.leaflet-right{right:0}
