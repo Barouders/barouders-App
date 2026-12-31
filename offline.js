@@ -165,12 +165,23 @@
     if (tags.amenity === "fire_station") return "fire";
     return "other";
   }
-  function overpass(filter, only) {
+  function ovUrls() { return [CFG.overpassUrl].concat(CFG.overpassMirrors || []).filter(Boolean); }
+  /* Une requête Overpass, avec délai maximal ; l'erreur porte un « status » lisible : 429, 504…, "delai", "reseau" ou "stop". */
+  function ovPost(q, url, sig) {
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null, stopped = false;
+    var tm = setTimeout(function () { if (ctl) ctl.abort(); }, 75000);
+    if (sig) sig.addEventListener("abort", function () { stopped = true; if (ctl) ctl.abort(); });
+    function fail(st) { var e = new Error("Overpass " + st); e.status = st; return e; }
+    return fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { clearTimeout(tm); if (!r.ok) throw fail(r.status); return r.json(); },
+        function (e) { clearTimeout(tm); throw fail(stopped ? "stop" : (e && e.name === "AbortError" ? "delai" : "reseau")); })
+      .then(function (j) { if (j && j.remark && /timed out|out of memory|too busy/i.test(j.remark)) throw fail("delai"); return j; });
+  }
+  function overpass(filter, only, url, sig) {
     var types = only && only.length ? only : (CFG.poiTypes || BASE_TYPES), parts = [];
     types.forEach(function (t) { (SEL[t] || []).forEach(function (s) { parts.push(s + filter + ";"); }); });
     var q = "[out:json][timeout:90];(" + parts.join("") + ");out center tags;";
-    return fetch(CFG.overpassUrl, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } })
-      .then(function (r) { if (!r.ok) throw new Error("Overpass " + r.status); return r.json(); })
+    return ovPost(q, url || CFG.overpassUrl, sig)
       .then(function (j) {
         return (j.elements || []).map(function (el) {
           var tg = el.tags || {}, la = el.lat != null ? el.lat : el.center && el.center.lat, lo = el.lon != null ? el.lon : el.center && el.center.lon;
@@ -216,22 +227,33 @@
       var seg = pts.slice(i, i + 13).map(function (p) { return p[0].toFixed(4) + "," + p[1].toFixed(4); }).join(",");
       chunks.push("(around:" + r + "," + seg + ")");
     }
-    var all = {}, k = 0, fail = 0, wait = function (ms) { return new Promise(function (res) { setTimeout(res, ms); }); };
-    function one(f) {
-      var timeout = new Promise(function (_, rej) { setTimeout(function () { rej(new Error("delai")); }, 75000); });
-      return Promise.race([overpass(f, types), timeout]);
+    var all = {}, k = 0, fail = 0, reasons = {}, urls = ovUrls(), cur = 0, backs = [8000, 20000, 45000], consec = 0,
+      wait = function (ms) { return new Promise(function (res) { setTimeout(res, ms); }); },
+      stopped = function () { return !!(opt.signal && opt.signal.aborted); };
+    function attempt(f, n) {
+      var start = cur, idx = (start + n) % urls.length;
+      return overpass(f, types, urls[idx], opt.signal).then(function (a) { cur = idx; return a; }, function (e) {
+        var st = String(e && e.status || "autre");
+        if (st === "stop" || stopped()) throw e;
+        reasons[st] = (reasons[st] || 0) + 1;
+        if (n + 1 >= urls.length + backs.length) throw e;
+        /* un autre serveur est disponible : on y passe tout de suite ; sinon attentes de plus en plus longues */
+        var w = n < urls.length - 1 ? 800 : backs[n - (urls.length - 1)];
+        if (st === "429" && n >= urls.length - 1) w = Math.max(w, 15000);
+        return wait(w).then(function () { return stopped() ? Promise.reject(e) : attempt(f, n + 1); });
+      });
     }
     return chunks.reduce(function (p, f) {
       return p.then(function () {
-        if (opt.signal && opt.signal.aborted) return;
-        if (navigator.onLine === false) { fail++; return; }
-        return one(f).catch(function () { return wait(2500).then(function () { return one(f); }); })
-          .then(function (a) { a.forEach(function (x) { all[x.id] = x; }); }, function () { fail++; })
-          .then(function () { return wait(900); });
+        if (stopped()) return;
+        if (navigator.onLine === false) { fail++; reasons.reseau = (reasons.reseau || 0) + 1; return; }
+        if (consec >= 3) { fail++; return; } /* coupe-circuit : 3 tronçons de suite en échec complet, on n'insiste pas */
+        return attempt(f, 0).then(function (a) { consec = 0; a.forEach(function (x) { all[x.id] = x; }); }, function (e) { if (!stopped()) { fail++; consec++; } })
+          .then(function () { return wait(1500); });
       }).then(function () { k++; if (opt.onProgress) opt.onProgress(k / chunks.length); });
     }, Promise.resolve()).then(function () {
       var items = Object.keys(all).map(function (id) { return all[id]; });
-      return bulkPut("poi", items).catch(function () {}).then(function () { return { items: items, fail: fail, total: chunks.length }; });
+      return bulkPut("poi", items).catch(function () {}).then(function () { return { items: items, fail: fail, total: chunks.length, reasons: reasons }; });
     });
   }
 

@@ -15,6 +15,8 @@ self.BA_CFG = Object.assign({
   /* Points d'intérêt (OpenStreetMap via Overpass). En production, héberger sa
      propre instance ou passer par un proxy (limites d'usage du serveur public). */
   overpassUrl: "https://overpass-api.de/api/interpreter",
+  /* Serveurs de secours (même service, autres hébergeurs) : essayés à tour de rôle si le premier refuse ou ne répond pas. */
+  overpassMirrors: ["https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"],
   corridorKm: 8,           // largeur de couloir autour d'une trace pour les POI
   poiTypes: ["water", "fuel", "pharmacy", "hospital", "garage", "tyres"],
 

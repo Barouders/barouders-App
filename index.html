@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png?v=2">
 <link rel="apple-touch-icon" href="icons/icon-192.png?v=2">
 <title>Barouders &amp; Co – Entraide voyageurs</title>
-<script src="config.js?v=1625"></script>
+<script src="config.js?v=1626"></script>
 <script>
 /* Appareils sans GPS (tablettes Wi-Fi) : si la haute précision échoue, on retente avec la position réseau (Wi-Fi / antennes). */
 (function(){try{var g=navigator.geolocation;if(!g||g.__ba)return;var o=g.getCurrentPosition.bind(g);
@@ -1329,13 +1329,13 @@ function RoadLab({tl,say,onTrack,onDone}){
   const list=manual?[[lo,hi]]:todo;if(manual&&hi-lo<1){setErr(tl("Portion vide : vérifiez les kilomètres.","Empty section: check the kilometres."));return}
   if(!list.length){say(tl("Tout le road-book est déjà analysé","The whole road-book is already analysed"));return}
   const ctl=new AbortController();ab.current=ctl;setErr("");
-  const acc=same?{...res,items:[...res.items],covered:[...res.covered]}:{t:Date.now(),R,sig,tot:Math.round(D.tot),covered:[],items:[],src:files.map(f=>f.name)};let bad=0;
+  const acc=same?{...res,items:[...res.items],covered:[...res.covered]}:{t:Date.now(),R,sig,tot:Math.round(D.tot),covered:[],items:[],src:files.map(f=>f.name)};let bad=0;const why={};
   const save=()=>{acc.t=Date.now();const r={...acc,covered:union(acc.covered).map(x=>[Math.round(x[0]*10)/10,Math.round(x[1]*10)/10])};setRes(r);onDone&&onDone({R,km:Math.round(r.covered.reduce((n,x)=>n+(x[1]-x[0]),0)),n:r.items.length,g:calc(r).filter(x=>x.gap>0).length});try{localStorage.setItem("ba-rblab",JSON.stringify(r))}catch(x){setErr(tl("Résultat trop gros pour être gardé dans la mémoire du navigateur : exportez-le tout de suite.","Result too large to keep in browser storage: export it now."))}};
-  const step=i=>{if(i>=list.length||ctl.signal.aborted){setBusy(null);if(bad)setErr(bad+" "+tl("portion(s) non analysée(s) (serveur occupé ou pas de réseau) : touchez « Continuer l’analyse ».","section(s) not analysed (busy server or no network): tap “Continue the analysis”."));return}
+  const step=i=>{if(i>=list.length||ctl.signal.aborted){setBusy(null);if(bad){const W={"429":tl("trop de demandes (le serveur gratuit limite l’usage)","too many requests (the free server limits use)"),"502":tl("serveur surchargé","server overloaded"),"503":tl("serveur surchargé","server overloaded"),"504":tl("serveur surchargé","server overloaded"),"delai":tl("délai dépassé","timed out"),"reseau":tl("pas de réseau ou serveur injoignable","no network or server unreachable"),"400":tl("requête refusée","request refused")},cs=[...new Set(Object.keys(why).map(k=>W[k]||tl("erreur "+k,"error "+k)))].join(", ");setErr(bad+" "+tl("portion(s) non analysée(s)","section(s) not analysed")+(cs?" · "+tl("cause : ","cause: ")+cs:"")+". "+tl("Réessayez dans 10 à 15 minutes : rechargez votre trace puis touchez « Continuer l’analyse ». Ce qui est fait est conservé.","Try again in 10–15 minutes: reload your track then tap “Continue the analysis”. What is done is kept."))}return}
    const [p0,p1]=list[i],idx=[];D.tr.forEach((q,j)=>{if(D.cum[j]>=p0&&D.cum[j]<=p1)idx.push(j)});const sub=idx.map(j=>D.tr[j]),subKm=idx.map(j=>D.cum[j]);setBusy({i,n:list.length,p:0});
    if(sub.length<2){acc.covered.push([p0,p1]);save();return step(i+1)}
    return BAOff.poiAlong(sub,{km:R,types:Object.keys(RL_CAT),signal:ctl.signal,onProgress:p=>setBusy({i,n:list.length,p})}).then(o=>{
-    const k=Math.max(1,Math.ceil(sub.length/2500)),ss=[];for(let j=0;j<sub.length;j+=k)ss.push(j);const byId={};acc.items.forEach(x=>{byId[x.id]=x});
+    Object.keys(o.reasons||{}).forEach(r=>{why[r]=(why[r]||0)+o.reasons[r]});const k=Math.max(1,Math.ceil(sub.length/2500)),ss=[];for(let j=0;j<sub.length;j+=k)ss.push(j);const byId={};acc.items.forEach(x=>{byId[x.id]=x});
     o.items.forEach(x=>{let bd=1e9,bi=0;ss.forEach(j=>{const d=rlHav(sub[j],[x.lat,x.lon]);if(d<bd){bd=d;bi=j}});if(bd<=R)byId[x.id]={id:x.id,type:x.type,lat:x.lat,lon:x.lon,name:x.name||"",off:Math.round(bd*10)/10,km:Math.round(subKm[bi]),h:(x.info&&x.info.hours)||"",ph:(x.info&&x.info.phone)||""}});
     acc.items=Object.keys(byId).map(id=>byId[id]).sort((u,w)=>u.km-w.km);
     if(o.fail===0&&!ctl.signal.aborted)acc.covered.push([p0,p1]);else bad++;
