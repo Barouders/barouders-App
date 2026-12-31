@@ -202,6 +202,39 @@
     }, Promise.resolve()).then(function () { return Object.keys(all).map(function (id) { return all[id]; }); });
   }
 
+
+  /* ---------- Services le long d'une trace, sans cartes (essai road-book) ----------
+     Tronçons d'environ 30 km, interrogés l'un après l'autre (usage raisonnable du serveur public),
+     une nouvelle tentative par tronçon, résultats enregistrés dans IndexedDB ("Autour de moi" les retrouve hors-ligne). */
+  function poiAlong(track, opt) {
+    opt = opt || {};
+    var km = opt.km || 10, r = Math.round(km * 1000), types = opt.types, pts = [track[0]], acc = 0, last = track[0];
+    track.forEach(function (p) { acc += hav(last[0], last[1], p[0], p[1]); last = p; if (acc >= 2.5) { pts.push(p); acc = 0; } });
+    if (pts[pts.length - 1] !== track[track.length - 1]) pts.push(track[track.length - 1]);
+    var chunks = [];
+    for (var i = 0; i < pts.length - 1; i += 12) {
+      var seg = pts.slice(i, i + 13).map(function (p) { return p[0].toFixed(4) + "," + p[1].toFixed(4); }).join(",");
+      chunks.push("(around:" + r + "," + seg + ")");
+    }
+    var all = {}, k = 0, fail = 0, wait = function (ms) { return new Promise(function (res) { setTimeout(res, ms); }); };
+    function one(f) {
+      var timeout = new Promise(function (_, rej) { setTimeout(function () { rej(new Error("delai")); }, 75000); });
+      return Promise.race([overpass(f, types), timeout]);
+    }
+    return chunks.reduce(function (p, f) {
+      return p.then(function () {
+        if (opt.signal && opt.signal.aborted) return;
+        if (navigator.onLine === false) { fail++; return; }
+        return one(f).catch(function () { return wait(2500).then(function () { return one(f); }); })
+          .then(function (a) { a.forEach(function (x) { all[x.id] = x; }); }, function () { fail++; })
+          .then(function () { return wait(900); });
+      }).then(function () { k++; if (opt.onProgress) opt.onProgress(k / chunks.length); });
+    }, Promise.resolve()).then(function () {
+      var items = Object.keys(all).map(function (id) { return all[id]; });
+      return bulkPut("poi", items).catch(function () {}).then(function () { return { items: items, fail: fail, total: chunks.length }; });
+    });
+  }
+
   /* ---------- Incendies (NASA FIRMS, via proxy en production) ---------- */
   function fetchFires(b) {
     if (!CFG.firmsKey && !CFG.firmsProxy) return Promise.resolve({ items: [], skipped: "firms-non-configure" });
@@ -396,7 +429,7 @@
 
   window.BAOff = {
     fetch: bfetch, downloadArea: downloadArea, plan: plan, areas: areas, deleteArea: deleteArea, clearAll: clearAll,
-    poiNear: poiNear, poiLive: poiLive, parkingFor: parkingFor, firesNear: firesNear, alerts: alertsAll, counts: counts, storage: storage,
+    poiNear: poiNear, poiLive: poiLive, poiAlong: poiAlong, parkingFor: parkingFor, firesNear: firesNear, alerts: alertsAll, counts: counts, storage: storage,
     bboxAround: bboxAround, hav: hav, TILE_CACHE: TILE_CACHE,
     online: function () { return navigator.onLine !== false; }
   };
