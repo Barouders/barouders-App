@@ -120,12 +120,18 @@
   }
   /* variantes de recherche : nom complet, puis fins de nom (« ascada del sorrosal » → « sorrosal ») */
   function queries(name) {
-    var tk = name.split(" "), q = [name], k;
+    var tk = name.split(" ").filter(function (x) { return x && !/^[-–]$/.test(x); }), q = [name], k;
+    function push(x) { if (x && q.map(norm).indexOf(norm(x)) < 0) q.push(x); }
+    function proper(x) { var c = x.replace(/[^A-Za-zÀ-ÿ]/g, ""); return c.length >= 5 && !isKw(x) && !isCon(x); }
+    var first = tk[0] || "", last = tk[tk.length - 1] || "";
+    if (tk.length > 2 && tk.length <= 4 && isKw(first) && last !== first && !isCon(last)) push(first + " de " + last);   /* « Castillo Templario de Xivert » → « Castillo de Xivert » */
+    if (tk.length > 1 && proper(first)) push(first);                                                                     /* « Canfranc Estacion » → « Canfranc » */
+    if (tk.length > 1 && proper(last)) push(last);                                                                       /* « Cascada Sorrosal » → « Sorrosal » */
     for (k = 1; k < tk.length; k++) {
       var tail = tk.slice(k).join(" ");
-      if (tail.length >= 8 && !isCon(tk[k]) && q.indexOf(tail) < 0) q.push(tail);
+      if (tail.length >= 8 && !isCon(tk[k]) && !(tk.length - k === 1 && isKw(tk[k]))) push(tail);
     }
-    return q.slice(0, 3);
+    return q.slice(0, 4);
   }
   var api = { parse: parse, queries: queries, tidy: tidy, norm: norm, sameSite: sameSite, _kwRuns: kwRuns };
 
