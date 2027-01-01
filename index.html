@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png?v=2">
 <link rel="apple-touch-icon" href="icons/icon-192.png?v=2">
 <title>Barouders &amp; Co – Entraide voyageurs</title>
-<script src="config.js?v=1631"></script>
+<script src="config.js?v=1632"></script>
 <script>
 /* Appareils sans GPS (tablettes Wi-Fi) : si la haute précision échoue, on retente avec la position réseau (Wi-Fi / antennes). */
 (function(){try{var g=navigator.geolocation;if(!g||g.__ba)return;var o=g.getCurrentPosition.bind(g);
@@ -1300,6 +1300,7 @@ const RL_CAT={
  fire:["🚒","POMPIERS","Fire Station","#b91c1c",["Pompiers","Fire stations"],0],
  garage:["🔧","GARAGE","Car Repair","#7c3aed",["Garages","Garages"],0],
  tyres:["🛞","PNEUS","Car Repair","#6d28d9",["Pneus","Tyres"],0]};
+const RL_EXP={water:"#00bcd4",fuel:"#ff6d00",camp:"#2e9e3f",rv:"#76ff03",hospital:"#d50000",pharma:"#e91e63",police:"#000000",fire:"#ffd600",garage:"#8d6e63",tyres:"#607d8b"};
 const rlHav=(a,b)=>{const R=6371,r=Math.PI/180,x=(b[0]-a[0])*r,y=(b[1]-a[1])*r,h=Math.sin(x/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
 const rlEsc=x=>String(x==null?"":x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 function rlClean(t){return String(t).replace(/^\uFEFF/,"").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"").replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g,"&amp;")}
@@ -1364,7 +1365,7 @@ function RoadLab({tl,say,onTrack,onDone}){
  const sel=res?res.items.filter(x=>on[x.type]):[];
  const stamp=new Date().toISOString().replace(/\.\d+Z$/,"Z"),stampMs=stamp.replace(/Z$/,".000Z");
  const svc=x=>{const c=RL_CAT[x.type]||RL_CAT.garage,de=[tl("à ","at ")+x.off+" km"+tl(" de la trace"," from the track"),"km "+x.km,x.h&&tl("horaires : ","hours: ")+x.h,x.ph&&"tel "+x.ph,"© OpenStreetMap"].filter(Boolean).join(" · ");
-  return '<wpt lat="'+x.lat.toFixed(6)+'" lon="'+x.lon.toFixed(6)+'">\n <ele>0.000000</ele>\n <time>'+stampMs+'</time>\n <name>'+rlEsc(c[1]+" · "+(x.name||tl("sans nom","unnamed")))+'</name>\n <cmt>'+rlEsc(de)+'</cmt>\n <desc>'+rlEsc(de)+'</desc>\n</wpt>'};
+  return '<wpt lat="'+x.lat.toFixed(6)+'" lon="'+x.lon.toFixed(6)+'">\n <ele>0.000000</ele>\n <time>'+stampMs+'</time>\n <name>'+rlEsc(c[1]+" · "+(x.name||tl("sans nom","unnamed")))+'</name>\n <cmt>'+rlEsc(de)+'</cmt>\n <desc>'+rlEsc(de)+'</desc>\n <extensions><color>'+(RL_EXP[x.type]||"#8d6e63")+'</color></extensions>\n</wpt>'};
  const orig=w=>'<wpt lat="'+w.p[0]+'" lon="'+w.p[1]+'">\n'+(w.el?' <ele>'+rlEsc(w.el)+'</ele>\n':'')+' <name>'+rlEsc(w.n)+'</name>\n'+(w.cm?' <cmt>'+rlEsc(w.cm)+'</cmt>\n':'')+(w.de?' <desc>'+rlEsc(w.de)+'</desc>\n':'')+(w.sy?' <sym>'+rlEsc(w.sy)+'</sym>\n':'')+'</wpt>';
  const build=full=>'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<gpx xmlns="http://www.topografix.com/GPX/1/1" creator="Barouders &amp; Co" version="1.1">\n<metadata><time>'+stamp+'</time></metadata>\n'+(full?D.wp.map(orig).join("\n")+(D.wp.length?"\n":""):"")+sel.map(svc).join("\n")+"\n"+(full?D.segs.map(s=>'<trk>\n <name>'+rlEsc(s.n)+'</name>\n <trkseg>\n'+s.pts.map(p=>'  <trkpt lat="'+p[0]+'" lon="'+p[1]+'"/>').join("\n")+'\n </trkseg>\n</trk>').join("\n")+"\n":"")+'</gpx>\n';
  const base=(((files.find(f=>f.segs.length)||files[0]||{}).name)||(res&&res.src&&res.src[0])||"road-book").replace(/^[0-9a-f]{8}-/,"").replace(/\.gpx$/i,"").replace(/[^A-Za-z0-9_-]+/g,"-").slice(0,40);
