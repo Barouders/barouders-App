@@ -94,7 +94,7 @@
       for (var i = 0; i < cand.length; i++) {
         if (norm(cand[i].n) === norm(n) || sameSite(cand[i].n, n)) { if (w > cand[i].w) { cand[i].w = w; cand[i].src = src; } if (n.length > cand[i].n.length) cand[i].n = n; return; }
       }
-      cand.push({ n: n, src: src, w: w });
+      cand.push({ n: n, src: src, w: w, cc: guessCc(n) });
     }
     ["full", "bottom", "overlay", "overlay2"].forEach(function (p0) {
       var p = p0 === "overlay2" ? "overlay" : p0;
@@ -133,7 +133,11 @@
     }
     return q.slice(0, 4);
   }
-  var api = { parse: parse, queries: queries, tidy: tidy, norm: norm, sameSite: sameSite, _kwRuns: kwRuns };
+  var ES = /\b(castillo|castell|cascada|ermita|playa|sierra|ibon|catedral|iglesia|monasterio|puente|mirador|embalse|pantano|hospederia|area|estacion|estaci[oó]n|poblado|pueblo)\b|[ñ¿¡]/i;
+  var PT = /\b(termas|praia|castelo|ponte|igreja|mosteiro|miradouro|barragem|serra)\b|[ãõç]/i;
+  var FR = /\b(ch[aâ]teau|chapelle|cascade|plage|aire|gorges|lac|grotte|abbaye|pont|thermes|calanque|phare|refuge)\b/i;
+  function guessCc(name) { var n = String(name); if (PT.test(n) && !/\btermas\b/i.test(n)) return "pt,es"; if (/\btermas\b/i.test(n)) return "pt,es"; if (ES.test(n)) return "es"; if (FR.test(n)) return "fr"; return ""; }
+  var api = { guessCc: guessCc, parse: parse, queries: queries, tidy: tidy, norm: norm, sameSite: sameSite, _kwRuns: kwRuns };
 
   /* ---------- lecture de l'image (navigateur seulement) ---------- */
   var worker = null, loading = null;
