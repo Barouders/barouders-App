@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png?v=2">
 <link rel="apple-touch-icon" href="icons/icon-192.png?v=2">
 <title>Barouders &amp; Co – Entraide voyageurs</title>
-<script src="config.js?v=1630"></script>
+<script src="config.js?v=1631"></script>
 <script>
 /* Appareils sans GPS (tablettes Wi-Fi) : si la haute précision échoue, on retente avec la position réseau (Wi-Fi / antennes). */
 (function(){try{var g=navigator.geolocation;if(!g||g.__ba)return;var o=g.getCurrentPosition.bind(g);
@@ -1370,7 +1370,7 @@ function RoadLab({tl,say,onTrack,onDone}){
  const base=(((files.find(f=>f.segs.length)||files[0]||{}).name)||(res&&res.src&&res.src[0])||"road-book").replace(/^[0-9a-f]{8}-/,"").replace(/\.gpx$/i,"").replace(/[^A-Za-z0-9_-]+/g,"-").slice(0,40);
  const fn=full=>"barouders-"+base+(full?"-avec-services.gpx":"-services-seuls.gpx");
  const dl=full=>{try{const u=URL.createObjectURL(new Blob([build(full)],{type:"application/gpx+xml"})),el=document.createElement("a");el.href=u;el.download=fn(full);document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);say(tl("Téléchargement lancé","Download started"))}catch(x){say(tl("Téléchargement impossible ici","Download not possible here"))}};
- const sh=async full=>{try{const f=new File([build(full)],fn(full),{type:"application/gpx+xml"});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:"GPX"});else say(tl("Partage non disponible ici : téléchargez le fichier","Sharing not available here: download the file"))}catch(x){if(x&&x.name!=="AbortError")say(tl("Partage impossible : téléchargez le fichier","Sharing failed: download the file"))}};
+ const sh=async full=>{try{const f=new File([build(full)],fn(full),{type:"text/xml"});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else say(tl("Partage non disponible ici : téléchargez le fichier","Sharing not available here: download the file"))}catch(x){if(x&&x.name!=="AbortError")say(tl("Partage impossible : téléchargez le fichier","Sharing failed: download the file"))}};
  const mapW=React.useMemo(()=>[...D.wp.map(w=>({n:w.n,p:w.p})),...sel.map(x=>{const c=RL_CAT[x.type]||RL_CAT.garage;return{n:c[0]+" "+c[1]+" · "+(x.name||"—")+" ("+x.off+" km)",p:[x.lat,x.lon],c:c[3]}})],[D.wp,res,on]);
  const cl="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800";
  const covTxt=cov.length?union(cov).map(x=>Math.round(x[0])+"–"+Math.round(x[1])).join(", "):"";
