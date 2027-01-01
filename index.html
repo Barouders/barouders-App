@@ -10,8 +10,8 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png?v=2">
 <link rel="apple-touch-icon" href="icons/icon-192.png?v=2">
 <title>Barouders &amp; Co – Entraide voyageurs</title>
-<script src="config.js?v=1637"></script>
-<script src="ocr.js?v=1637"></script>
+<script src="config.js?v=1638"></script>
+<script src="ocr.js?v=1638"></script>
 <script>
 /* Appareils sans GPS (tablettes Wi-Fi) : si la haute précision échoue, on retente avec la position réseau (Wi-Fi / antennes). */
 (function(){try{var g=navigator.geolocation;if(!g||g.__ba)return;var o=g.getCurrentPosition.bind(g);
@@ -1420,14 +1420,14 @@ function CaptureImport({tl,lang,say,card,gpxTr,cc,onAdd}){
   setIt(v=>v.map(x=>x.id===id?{...x,st:"wait"}:x));
   const qs=BAOcr.queries(name);let found=null,fb=false,down=false;
   for(let k=0;k<qs.length&&!found;k++){
-   const u="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=4&addressdetails=1&accept-language="+lang+"&q="+encodeURIComponent(qs[k])+(ccs?"&countrycodes="+ccs:"")+(vb?"&viewbox="+vb:"");
+   const u="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&addressdetails=1&accept-language="+lang+"&q="+encodeURIComponent(qs[k])+(vb?"&viewbox="+vb:"");
    const j=await nomi(u);await sleep(1100);
    if(j===null){down=true;continue}
    if(j.length){found=j;fb=k>0;found.q=qs[k]}
   }
   setIt(v=>v.map(x=>{if(x.id!==id)return x;
-   if(!found)return{...x,st:down?"net":"no",cands:[],sel:0,on:false};
-   const cs=found.map(r=>({ll:[+r.lat,+r.lon],label:lbl(r),sim:sim(found.q,r)})),okay=!fb&&cs[0].sim>=0.6;
+   if(!found)return{...x,st:down?"net":"no",tried:qs,cands:[],sel:0,on:false};
+   const inCc=r=>!ccs||ccs.split(",").includes(String((r.address||{}).country_code||"").toLowerCase()),all=found.map(r=>({ll:[+r.lat,+r.lon],label:lbl(r),sim:sim(found.q,r),cc:inCc(r)})),cs=[...all.filter(c=>c.cc),...all.filter(c=>!c.cc)].slice(0,4),okay=!fb&&cs[0].sim>=0.6;
    return{...x,st:okay?"ok":"chk",cands:cs,sel:0,on:okay}}));
  };
  const merge=(cur,add)=>{const o=[...cur];add.forEach(a=>{const d=o.find(x=>BAOcr.norm(x.n)===BAOcr.norm(a.n)||BAOcr.sameSite(x.n,a.n));if(!d)o.push(a)});return o};
@@ -1464,6 +1464,7 @@ function CaptureImport({tl,lang,say,card,gpxTr,cc,onAdd}){
    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${chip[x.st][1]}`}>{chip[x.st][0]}</span></div>
   <div className="text-[10px] text-slate-500 dark:text-slate-400">{CI_SRC[x.src][lang==="fr"?0:1]}{x.cap>0?" · "+tl("capture","screenshot")+" "+x.cap:""}</div>
   {x.cands.length>0&&<div className="space-y-1">{x.cands.map((c,k)=><label key={k} className={`flex items-start gap-2 rounded-lg border px-2 py-1 text-[11px] cursor-pointer ${x.sel===k?"border-teal-700 bg-teal-50 dark:bg-teal-950/40":"border-slate-200 dark:border-slate-700"}`}><input type="radio" name={"r"+x.id} checked={x.sel===k} onChange={()=>setIt(v=>v.map(y=>y.id===x.id?{...y,sel:k}:y))} className="mt-0.5"/><span className="flex-1 min-w-0">📍 {c.label} <span className="text-slate-500">≈ {c.ll[0].toFixed(2)}°, {c.ll[1].toFixed(2)}°</span></span></label>)}</div>}
+  {x.tried&&(x.st==="no"||x.st==="net")&&<div className="text-[10px] text-slate-500 dark:text-slate-400">{x.st==="net"?tl("La recherche n’a pas abouti (connexion ?). ","Search failed (connection?). "):""}{tl("Essayé : ","Tried: ")}{x.tried.join(" · ")}</div>}
   {(x.st==="no"||x.st==="net"||x.st==="chk")&&<button onClick={()=>research(x)} className="rounded-lg border border-teal-700 text-teal-800 dark:text-teal-200 px-2.5 py-1 text-[11px] font-bold">🔎 {tl("Chercher avec ce nom","Search with this name")}</button>}
  </div>;
  return <div id="ci-box" className={`${card} p-3 space-y-2`}><div className="text-sm font-bold">📷 {tl("Importer depuis des captures","Import from screenshots")}</div>
