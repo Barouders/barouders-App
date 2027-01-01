@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png?v=2">
 <link rel="apple-touch-icon" href="icons/icon-192.png?v=2">
 <title>Barouders &amp; Co – Entraide voyageurs</title>
-<script src="config.js?v=1627"></script>
+<script src="config.js?v=1628"></script>
 <script>
 /* Appareils sans GPS (tablettes Wi-Fi) : si la haute précision échoue, on retente avec la position réseau (Wi-Fi / antennes). */
 (function(){try{var g=navigator.geolocation;if(!g||g.__ba)return;var o=g.getCurrentPosition.bind(g);
@@ -1302,19 +1302,38 @@ const RL_CAT={
  tyres:["🛞","PNEUS","Car Repair","#6d28d9",["Pneus","Tyres"],0]};
 const rlHav=(a,b)=>{const R=6371,r=Math.PI/180,x=(b[0]-a[0])*r,y=(b[1]-a[1])*r,h=Math.sin(x/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
 const rlEsc=x=>String(x==null?"":x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-function rlParse(txt,name){const d=new DOMParser().parseFromString(txt,"application/xml");if(d.querySelector("parsererror"))return null;
- const tx=(e,t)=>{const x=[...e.children].find(c=>c.localName===t);return x?x.textContent:""};
- const pt=e=>[+e.getAttribute("lat"),+e.getAttribute("lon")],ok=p=>isFinite(p[0])&&isFinite(p[1]);
- const segs=[...d.getElementsByTagName("trk")].map(t=>({n:tx(t,"name")||name,pts:[...t.getElementsByTagName("trkpt")].map(pt).filter(ok)})).concat([...d.getElementsByTagName("rte")].map(t=>({n:tx(t,"name")||name,pts:[...t.getElementsByTagName("rtept")].map(pt).filter(ok)}))).filter(s=>s.pts.length>0);
- const wp=[...d.getElementsByTagName("wpt")].map(e=>({n:tx(e,"name"),p:pt(e),de:tx(e,"desc"),cm:tx(e,"cmt"),el:tx(e,"ele"),sy:tx(e,"sym")})).filter(w=>ok(w.p));
+function rlClean(t){return String(t).replace(/^\uFEFF/,"").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"").replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g,"&amp;")}
+function rlRegex(txt,name){const at=(a,k)=>{const m=new RegExp("\\b"+k+"\\s*=\\s*[\"']([^\"']+)[\"']").exec(a);return m?+m[1]:NaN},dec=x=>x.replace(/<!\[CDATA\[|\]\]>/g,"").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,"&").trim();
+ const pts=[];let m;const re=/<(?:\w+:)?(?:trkpt|rtept)\b([^>]*)>/g;while((m=re.exec(txt))){const q=[at(m[1],"lat"),at(m[1],"lon")];if(isFinite(q[0])&&isFinite(q[1]))pts.push(q)}
+ const wp=[],rw=/<(?:\w+:)?wpt\b([^>]*)>([\s\S]*?)<\/(?:\w+:)?wpt>/g;while((m=rw.exec(txt))){const q=[at(m[1],"lat"),at(m[1],"lon")];if(!isFinite(q[0])||!isFinite(q[1]))continue;const g=k=>{const x=new RegExp("<(?:\\w+:)?"+k+"\\b[^>]*>([\\s\\S]*?)</(?:\\w+:)?"+k+">").exec(m[2]);return x?dec(x[1]):""};wp.push({n:g("name"),p:q,de:g("desc"),cm:g("cmt"),el:g("ele"),sy:g("sym")})}
+ return pts.length||wp.length?{name,segs:pts.length?[{n:name,pts}]:[],wp}:null}
+function rlParse(txt,name){txt=rlClean(txt);const d=new DOMParser().parseFromString(txt,"application/xml");if(d.querySelector("parsererror"))return rlRegex(txt,name);
+ const N=(e,t)=>[...e.getElementsByTagNameNS("*",t)],tx=(e,t)=>{const x=[...e.children].find(c=>c.localName===t);return x?x.textContent:""};
+ const pt=e=>[+e.getAttribute("lat"),+e.getAttribute("lon")],ok=q=>isFinite(q[0])&&isFinite(q[1]);
+ const segs=N(d,"trk").map(t=>({n:tx(t,"name")||name,pts:N(t,"trkpt").map(pt).filter(ok)})).concat(N(d,"rte").map(t=>({n:tx(t,"name")||name,pts:N(t,"rtept").map(pt).filter(ok)}))).filter(x=>x.pts.length>0);
+ const wp=N(d,"wpt").map(e=>({n:tx(e,"name"),p:pt(e),de:tx(e,"desc"),cm:tx(e,"cmt"),el:tx(e,"ele"),sy:tx(e,"sym")})).filter(w=>ok(w.p));
+ if(!segs.length&&!wp.length)return rlRegex(txt,name);
  return{name,segs,wp}}
+function rlWhy(txt,tl){const t=String(txt||"");if(!t.trim())return tl("le fichier est vide","the file is empty");if(/<kml[\s>]/i.test(t))return tl("c’est un fichier KML, pas un GPX (non pris en charge pour l’instant)","this is a KML file, not a GPX (not supported yet)");
+ if(!/^\s*</.test(t))return tl("ce n’est pas un fichier GPX (début : « ","this is not a GPX file (starts with “ ")+t.slice(0,18).replace(/[^\x20-\x7E]/g,"?")+tl(" »)"," ”)");
+ if(/<gpx[\s>:]/i.test(t))return tl("GPX sans aucune trace ni point de passage","GPX without any track or waypoint");return tl("format XML inconnu","unknown XML format")}
+async function rlUnzip(buf){const v=new DataView(buf),u=new Uint8Array(buf);let e=-1;for(let i=u.length-22;i>=Math.max(0,u.length-70000);i--){if(v.getUint32(i,true)===0x06054b50){e=i;break}}if(e<0)throw new Error("archive zip illisible");
+ const n=v.getUint16(e+10,true);let p=v.getUint32(e+16,true);const out=[];
+ for(let k=0;k<n;k++){if(v.getUint32(p,true)!==0x02014b50)break;const meth=v.getUint16(p+10,true),cs=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),lo=v.getUint32(p+42,true),nm=new TextDecoder().decode(u.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;
+  if(!/\.(gpx|xml)$/i.test(nm)||/__MACOSX|(^|\/)\._/.test(nm))continue;
+  const ln=v.getUint16(lo+26,true),lx=v.getUint16(lo+28,true),st=lo+30+ln+lx,raw=u.subarray(st,st+cs);let data;
+  if(meth===0)data=raw;else if(meth===8){if(typeof DecompressionStream==="undefined")throw new Error("décompression indisponible sur ce navigateur : dézippez le fichier d’abord");data=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer())}else continue;
+  out.push({name:nm.split("/").pop(),text:new TextDecoder().decode(data)})}return out}
+async function rlRead(f){const buf=await f.arrayBuffer(),u=new Uint8Array(buf);if(u[0]===0x50&&u[1]===0x4B)return{zip:buf};let enc="utf-8";if(u[0]===0xFF&&u[1]===0xFE)enc="utf-16le";else if(u[0]===0xFE&&u[1]===0xFF)enc="utf-16be";return{text:new TextDecoder(enc).decode(buf)}}
 function RoadLab({tl,say,onTrack,onDone}){
  const [files,setFiles]=useState([]),[res,setRes]=useState(()=>{try{const r=JSON.parse(localStorage.getItem("ba-rblab")||"null");return r&&r.covered&&r.items?r:null}catch(e){return null}}),[a,setA]=useState(0),[b,setB]=useState(120),[R,setR]=useState(10),[on,setOn]=useState(()=>Object.fromEntries(Object.keys(RL_CAT).map(k=>[k,true]))),[busy,setBusy]=useState(null),[map,setMap]=useState(false),[err,setErr]=useState(""),ab=useRef(null);
  const D=React.useMemo(()=>{const segs=files.flatMap(f=>f.segs),tr=segs.flatMap(s=>s.pts),cum=[0];for(let i=1;i<tr.length;i++)cum.push(cum[i-1]+rlHav(tr[i-1],tr[i]));return{segs,tr,cum,tot:cum[cum.length-1]||0,wp:files.flatMap(f=>f.wp)}},[files]);
  useEffect(()=>{if(D.tot>0)setB(x=>Math.min(x,Math.max(1,Math.ceil(D.tot))))},[D.tot]);
  useEffect(()=>{if(!onTrack||D.tr.length<2)return;const k=Math.max(1,Math.ceil(D.tr.length/1500)),tr=D.tr.filter((_,i)=>i%k===0||i===D.tr.length-1);onTrack({tr,wps:D.wp.slice(0,300).map(w=>({n:w.n,p:w.p})),src:files.map(f=>f.name).join(" + "),wp:D.wp.length,tp:D.tr.length,km:Math.round(D.tot),names:D.wp.slice(0,4).map(w=>w.n||"—"),items:null,tot:D.tot})},[D]);
  const norm=l=>l.filter(x=>x&&!/:0$/.test(x)).sort().join("|"),sig=norm(files.map(f=>f.name.replace(/^[0-9a-f]{8}-/,"")+":"+f.segs.reduce((n,x)=>n+x.pts.length,0))),sigOk=r=>!!r&&(!sig||norm(String(r.sig||"").split("|"))===sig);
- const addFiles=async e=>{const L=[...(e.target.files||[])];e.target.value="";setErr("");const add=[];for(const f of L){try{const p=rlParse(await f.text(),f.name);if(!p||(p.segs.length===0&&p.wp.length===0)){setErr(tl("Fichier illisible ou vide : ","Unreadable or empty file: ")+f.name);continue}add.push({...p,id:f.name+"|"+f.size})}catch(x){setErr(tl("Lecture impossible : ","Cannot read: ")+f.name)}}
+ const addFiles=async e=>{const L=[...(e.target.files||[])];e.target.value="";setErr("");const add=[],errs=[];for(const f of L){try{const r=await rlRead(f);let list;if(r.zip){list=await rlUnzip(r.zip);if(!list.length){errs.push(f.name+" : "+tl("archive sans fichier .gpx à l’intérieur","archive with no .gpx file inside"));continue}}else list=[{name:f.name,text:r.text}];
+   for(const it of list){const p=rlParse(it.text,it.name);if(!p||(p.segs.length===0&&p.wp.length===0)){errs.push(it.name+" : "+rlWhy(it.text,tl));continue}add.push({...p,id:it.name+"|"+it.text.length})}}catch(x){errs.push(f.name+" : "+tl("lecture impossible","cannot read")+(x&&x.message?" ("+x.message+")":""))}}
+  if(errs.length)setErr(tl("Fichier refusé → ","File refused → ")+errs.slice(0,3).join(" · ")+(errs.length>3?" …":""));
   if(add.length)setFiles(o=>[...o.filter(x=>!add.some(y=>y.id===x.id)),...add])};
  /* couverture : intervalles de km déjà analysés (résultat cumulé, mémorisé sur l'appareil) */
  const union=l=>{const o=[];[...l].sort((x,y)=>x[0]-y[0]).forEach(([p,q])=>{if(o.length&&p<=o[o.length-1][1]+0.6)o[o.length-1][1]=Math.max(o[o.length-1][1],q);else o.push([p,q])});return o};
@@ -1358,7 +1377,7 @@ function RoadLab({tl,say,onTrack,onDone}){
  const pct=D.tot>0?Math.min(100,Math.round(100*covKm/D.tot)):0;
  return <div id="rl-box" className="space-y-2 rounded-2xl border-2 border-teal-700 p-3"><div className="flex items-center gap-2"><div className="font-bold text-sm flex-1">🧭 {tl("Enregistrer mes services pour le hors-ligne","Save my services for offline use")}</div><span className="rounded-full bg-amber-500 text-white text-[10px] font-extrabold px-2 py-0.5">{tl("BÊTA","BETA")}</span></div>
   <p className="text-xs text-slate-600 dark:text-slate-300">{tl("Ajoutez votre trace et votre fichier de points (vous pouvez choisir les deux d’un coup). Ils restent sur votre appareil : rien n’est envoyé, sauf les positions de la trace, envoyées à OpenStreetMap pour chercher les services.","Add your track and your waypoint file (you can pick both at once). They stay on your device: nothing is sent, except track positions sent to OpenStreetMap to look up services.")}</p>
-  <label className="block"><span className="sr-only">GPX</span><input id="rl-file" type="file" multiple accept=".gpx,application/gpx+xml,text/xml" onChange={addFiles} className="block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-teal-700 file:text-white file:px-3 file:py-2 file:font-bold"/></label>
+  <label className="block"><span className="sr-only">GPX</span><input id="rl-file" type="file" multiple accept=".gpx,.zip,application/gpx+xml,application/zip,text/xml" onChange={addFiles} className="block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-teal-700 file:text-white file:px-3 file:py-2 file:font-bold"/></label>
   {err&&<div id="rl-err" className="text-xs font-semibold text-red-700 dark:text-red-300">{err}</div>}
   {files.length>0&&<div className={`${cl} p-2.5 text-xs space-y-1`}>{files.map(f=><div key={f.id} className="flex items-center gap-2"><span className="flex-1 min-w-0 truncate">📄 {f.name} · {f.segs.reduce((n,s)=>n+s.pts.length,0)>0?"🛣️ "+f.segs.reduce((n,s)=>n+s.pts.length,0)+" "+tl("points de trace","track points"):""}{f.wp.length>0?" 📍 "+f.wp.length+" "+tl("points de passage","waypoints"):""}</span><button aria-label={tl("Retirer ce fichier","Remove this file")} onClick={()=>setFiles(o=>o.filter(x=>x.id!==f.id))} className="font-extrabold text-red-700 px-1">✕</button></div>)}<div className="font-bold">{tl("Total","Total")} : ≈ {Math.round(D.tot)} km · {D.wp.length} {tl("points de passage","waypoints")}</div></div>}
   {D.tr.length===0&&res&&res.covered&&res.tot>0&&(()=>{const ck=res.covered.reduce((n,x)=>n+(x[1]-x[0]),0),pc=Math.min(100,Math.round(100*ck/res.tot));return <div id="rl-hint" className="rounded-xl border border-amber-500 bg-amber-50 dark:bg-amber-950/40 p-2.5 text-xs space-y-1"><div className="font-bold">{tl("Analyse enregistrée : ","Saved analysis: ")}{pc} % ({Math.round(ck)} / {res.tot} km){pc<100?"":" ✓"}</div>{pc<100&&<div>{tl("Pour continuer l’analyse, rechargez d’abord votre trace avec le bouton « Choisir des fichiers » ci-dessus : le bouton « Continuer l’analyse » apparaîtra alors.","To continue the analysis, first reload your track with the “Choose files” button above: the “Continue the analysis” button will then appear.")}</div>}</div>})()}
