@@ -3,14 +3,14 @@
    - tuiles de carte : lues depuis le cache des zones téléchargées (jamais écrites ici)
    - page de secours hors-ligne
    Changer VERSION à chaque déploiement pour forcer la mise à jour.                       */
-const VERSION = "ba-v1.6.36";
+const VERSION = "ba-v1.6.37";
 const SHELL_CACHE = "ba-shell-" + VERSION;
 const TILE_CACHE = "ba-tiles-v1";           // rempli par offline.js (zones téléchargées)
 try { importScripts("config.js"); } catch (e) {}
 const CFG = self.BA_CFG || {};
 
 const SHELL = [
-  "./", "index.html", "offline.html", "offline.js", "config.js", "manifest.json", "logo.svg",
+  "./", "index.html", "offline.html", "offline.js", "config.js", "ocr.js", "manifest.json", "logo.svg",
   "icons/icon-192.png?v=2", "icons/icon-512.png?v=2", "icons/icon-maskable-512.png?v=2"
 ];
 /* Bibliothèques chargées depuis des CDN : mises en cache pour fonctionner sans réseau
