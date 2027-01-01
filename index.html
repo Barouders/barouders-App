@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png?v=2">
 <link rel="apple-touch-icon" href="icons/icon-192.png?v=2">
 <title>Barouders &amp; Co – Entraide voyageurs</title>
-<script src="config.js?v=1628"></script>
+<script src="config.js?v=1629"></script>
 <script>
 /* Appareils sans GPS (tablettes Wi-Fi) : si la haute précision échoue, on retente avec la position réseau (Wi-Fi / antennes). */
 (function(){try{var g=navigator.geolocation;if(!g||g.__ba)return;var o=g.getCurrentPosition.bind(g);
@@ -1314,7 +1314,7 @@ function rlParse(txt,name){txt=rlClean(txt);const d=new DOMParser().parseFromStr
  const wp=N(d,"wpt").map(e=>({n:tx(e,"name"),p:pt(e),de:tx(e,"desc"),cm:tx(e,"cmt"),el:tx(e,"ele"),sy:tx(e,"sym")})).filter(w=>ok(w.p));
  if(!segs.length&&!wp.length)return rlRegex(txt,name);
  return{name,segs,wp}}
-function rlWhy(txt,tl){const t=String(txt||"");if(!t.trim())return tl("le fichier est vide","the file is empty");if(/<kml[\s>]/i.test(t))return tl("c’est un fichier KML, pas un GPX (non pris en charge pour l’instant)","this is a KML file, not a GPX (not supported yet)");
+function rlWhy(txt,tl){const t=String(txt||"");if(!t.trim())return tl("le fichier ne contient que du vide (0 caractère lisible)","the file has no readable content");if(/<kml[\s>]/i.test(t))return tl("c’est un fichier KML, pas un GPX (non pris en charge pour l’instant)","this is a KML file, not a GPX (not supported yet)");
  if(!/^\s*</.test(t))return tl("ce n’est pas un fichier GPX (début : « ","this is not a GPX file (starts with “ ")+t.slice(0,18).replace(/[^\x20-\x7E]/g,"?")+tl(" »)"," ”)");
  if(/<gpx[\s>:]/i.test(t))return tl("GPX sans aucune trace ni point de passage","GPX without any track or waypoint");return tl("format XML inconnu","unknown XML format")}
 async function rlUnzip(buf){const v=new DataView(buf),u=new Uint8Array(buf);let e=-1;for(let i=u.length-22;i>=Math.max(0,u.length-70000);i--){if(v.getUint32(i,true)===0x06054b50){e=i;break}}if(e<0)throw new Error("archive zip illisible");
@@ -1331,7 +1331,7 @@ function RoadLab({tl,say,onTrack,onDone}){
  useEffect(()=>{if(D.tot>0)setB(x=>Math.min(x,Math.max(1,Math.ceil(D.tot))))},[D.tot]);
  useEffect(()=>{if(!onTrack||D.tr.length<2)return;const k=Math.max(1,Math.ceil(D.tr.length/1500)),tr=D.tr.filter((_,i)=>i%k===0||i===D.tr.length-1);onTrack({tr,wps:D.wp.slice(0,300).map(w=>({n:w.n,p:w.p})),src:files.map(f=>f.name).join(" + "),wp:D.wp.length,tp:D.tr.length,km:Math.round(D.tot),names:D.wp.slice(0,4).map(w=>w.n||"—"),items:null,tot:D.tot})},[D]);
  const norm=l=>l.filter(x=>x&&!/:0$/.test(x)).sort().join("|"),sig=norm(files.map(f=>f.name.replace(/^[0-9a-f]{8}-/,"")+":"+f.segs.reduce((n,x)=>n+x.pts.length,0))),sigOk=r=>!!r&&(!sig||norm(String(r.sig||"").split("|"))===sig);
- const addFiles=async e=>{const L=[...(e.target.files||[])];e.target.value="";setErr("");const add=[],errs=[];for(const f of L){try{const r=await rlRead(f);let list;if(r.zip){list=await rlUnzip(r.zip);if(!list.length){errs.push(f.name+" : "+tl("archive sans fichier .gpx à l’intérieur","archive with no .gpx file inside"));continue}}else list=[{name:f.name,text:r.text}];
+ const addFiles=async e=>{const L=[...(e.target.files||[])];e.target.value="";setErr("");const add=[],errs=[];for(const f of L){try{if(!f.size){errs.push(f.name+" : "+tl("0 octet : le fichier est vide sur votre appareil (téléchargement incomplet ? fichier pas encore téléchargé depuis le nuage ?). Récupérez une copie complète, puis réessayez.","0 bytes: the file is empty on your device (incomplete download? cloud file not downloaded yet?). Get a complete copy and retry."));continue}const r=await rlRead(f);let list;if(r.zip){list=await rlUnzip(r.zip);if(!list.length){errs.push(f.name+" : "+tl("archive sans fichier .gpx à l’intérieur","archive with no .gpx file inside"));continue}}else list=[{name:f.name,text:r.text}];
    for(const it of list){const p=rlParse(it.text,it.name);if(!p||(p.segs.length===0&&p.wp.length===0)){errs.push(it.name+" : "+rlWhy(it.text,tl));continue}add.push({...p,id:it.name+"|"+it.text.length})}}catch(x){errs.push(f.name+" : "+tl("lecture impossible","cannot read")+(x&&x.message?" ("+x.message+")":""))}}
   if(errs.length)setErr(tl("Fichier refusé → ","File refused → ")+errs.slice(0,3).join(" · ")+(errs.length>3?" …":""));
   if(add.length)setFiles(o=>[...o.filter(x=>!add.some(y=>y.id===x.id)),...add])};
