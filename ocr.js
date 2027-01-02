@@ -137,7 +137,9 @@
   var PT = /\b(termas|praia|castelo|ponte|igreja|mosteiro|miradouro|barragem|serra)\b|[ãõç]/i;
   var FR = /\b(ch[aâ]teau|chapelle|cascade|plage|aire|gorges|lac|grotte|abbaye|pont|thermes|calanque|phare|refuge)\b/i;
   function guessCc(name) { var n = String(name); if (PT.test(n) && !/\btermas\b/i.test(n)) return "pt,es"; if (/\btermas\b/i.test(n)) return "pt,es"; if (ES.test(n)) return "es"; if (FR.test(n)) return "fr"; return ""; }
-  var api = { guessCc: guessCc, parse: parse, queries: queries, tidy: tidy, norm: norm, sameSite: sameSite, _kwRuns: kwRuns };
+  /* mots « distinctifs » d'un nom (ni mot-clé, ni liaison) : ce sont eux qu'un résultat doit contenir */
+  function distinct(name) { return norm(name).split(/[^a-z0-9]+/).filter(function (w) { return w.length >= 4 && KW.indexOf(w) < 0 && CON.indexOf(w) < 0; }); }
+  var api = { distinct: distinct, guessCc: guessCc, parse: parse, queries: queries, tidy: tidy, norm: norm, sameSite: sameSite, _kwRuns: kwRuns };
 
   /* ---------- lecture de l'image (navigateur seulement) ---------- */
   var worker = null, loading = null;
